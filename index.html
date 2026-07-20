@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pippo 3D — Calculadora de preços para impressão 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#15171a;
+    --panel:#1d2023;
+    --panel-2:#24282c;
+    --line:#33383e;
+    --text:#eae7e1;
+    --muted:#9aa0a8;
+    --accent:#ff7a3d;
+    --accent-dim:rgba(255,122,61,.14);
+    --good:#6fcf97;
+    --bad:#f07171;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;padding-bottom:60px;}
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+  a{color:var(--accent);}
+
+  header{padding:28px 24px 20px;border-bottom:1px solid var(--line);}
+  header .eyebrow{color:var(--accent);letter-spacing:.14em;text-transform:uppercase;font-size:11px;margin:0 0 6px;}
+  header h1{margin:0;font-size:26px;font-weight:700;}
+  header p{margin:6px 0 0;color:var(--muted);max-width:640px;}
+  .bed{height:2px;background:linear-gradient(90deg,var(--accent) 0 8px,transparent 8px 16px);background-size:16px 2px;margin-top:18px;opacity:.7;}
+
+  main{max-width:1180px;margin:0 auto;padding:24px;}
+  section{margin-bottom:22px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;}
+  .panel h2{font-size:14px;margin:0 0 14px;letter-spacing:.04em;color:var(--text);}
+  .panel h2 span{color:var(--muted);font-weight:400;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;}
+  label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em;}
+  input{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    padding:8px 9px;border-radius:6px;font-family:inherit;font-size:13px;outline:none;
+  }
+  input:focus{border-color:var(--accent);}
+  .field{display:flex;flex-direction:column;}
+
+  .add-grid{display:grid;grid-template-columns:1fr 2fr .8fr .8fr 1fr 1fr auto;gap:10px;align-items:end;}
+  @media (max-width:900px){.add-grid{grid-template-columns:1fr 1fr;}}
+
+  button{
+    font-family:inherit;cursor:pointer;border:none;border-radius:6px;padding:9px 16px;
+    font-size:12px;font-weight:600;letter-spacing:.02em;
+  }
+  .btn-primary{background:var(--accent);color:#1a1a1a;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line);}
+  .btn-ghost:hover{color:var(--text);border-color:var(--muted);}
+  .btn-danger{background:transparent;color:var(--bad);border:1px solid var(--line);padding:5px 10px;font-size:11px;}
+  .btn-danger:hover{border-color:var(--bad);}
+  .btn-edit{background:transparent;color:var(--accent);border:1px solid var(--line);padding:5px 10px;font-size:11px;margin-right:6px;}
+  .btn-edit:hover{border-color:var(--accent);}
+
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;}
+  table{border-collapse:collapse;width:100%;min-width:1100px;}
+  thead th{
+    text-align:right;font-weight:600;color:var(--muted);text-transform:uppercase;font-size:10px;
+    letter-spacing:.05em;padding:10px 12px;background:var(--panel-2);border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  thead th:nth-child(-n+2){text-align:left;}
+  tbody td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;}
+  tbody td:nth-child(-n+2){text-align:left;}
+  tbody tr:hover{background:var(--panel-2);}
+  tbody tr:last-child td{border-bottom:none;}
+  .code{color:var(--muted);}
+  .profit{color:var(--good);font-weight:600;}
+  .profit.neg{color:var(--bad);}
+  .empty{padding:32px;text-align:center;color:var(--muted);}
+  .actions-cell{text-align:right;}
+
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .toolbar .count{color:var(--muted);font-size:12px;}
+  footer{max-width:1180px;margin:0 auto;padding:0 24px;color:var(--muted);font-size:11px;}
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">Pippo 3D · calculadora local</p>
+  <h1>Precificação de peças impressas em 3D</h1>
+  <p>Ajuste os parâmetros da sua impressora à esquerda, cadastre os produtos e o preço de venda sai calculado na hora. Tudo fica salvo neste navegador.</p>
+  <div class="bed"></div>
+</header>
+
+<main>
+
+  <section class="panel" id="params-panel">
+    <h2>Parâmetros <span>— valores usados em todos os cálculos</span></h2>
+    <div class="grid" id="params-grid"></div>
+  </section>
+
+  <section class="panel" id="add-panel">
+    <h2 id="form-title">Adicionar produto</h2>
+    <div class="add-grid">
+      <div class="field"><label>Código</label><input id="f-codigo" placeholder="ex: PT-001"></div>
+      <div class="field"><label>Produto</label><input id="f-produto" placeholder="ex: Suporte de celular"></div>
+      <div class="field"><label>Peso (g)</label><input id="f-peso" type="number" step="0.1" placeholder="0"></div>
+      <div class="field"><label>Horas</label><input id="f-horas" type="number" step="0.1" placeholder="0"></div>
+      <div class="field"><label>Outros custos (R$)</label><input id="f-outros" type="number" step="0.01" placeholder="0"></div>
+      <div class="field"><label>Embalagem (R$) — opcional</label><input id="f-embalagem" type="number" step="0.01" placeholder="padrão"></div>
+      <button class="btn-primary" id="f-submit">Adicionar</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="toolbar">
+      <span class="count" id="product-count">0 produtos</span>
+      <button class="btn-ghost" id="export-csv">Exportar CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th><th>Produto</th><th>Peso (g)</th><th>Horas</th>
+            <th>Material</th><th>Energia</th><th>Desgaste</th><th>Mão obra</th>
+            <th>Embalagem</th><th>Outros</th><th>Custo total</th>
+            <th>Preço venda</th><th>Preço Shopee</th><th>Lucro</th><th>Lucro Shopee</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>Pippo 3D · teste local, dados guardados apenas neste navegador (localStorage).</footer>
+
+<script>
+const STORAGE_KEY = "pippo3d_state_v1";
+
+const PARAM_FIELDS = [
+  {key:"filamentoKg", label:"Filamento (R$/kg)", step:"0.01"},
+  {key:"energiaKwh", label:"Energia (R$/kWh)", step:"0.01"},
+  {key:"potenciaW", label:"Potência impressora (W)", step:"1"},
+  {key:"desgasteHora", label:"Desgaste (R$/hora)", step:"0.01"},
+  {key:"embalagemPadrao", label:"Embalagem padrão (R$)", step:"0.01"},
+  {key:"maoObraHora", label:"Mão de obra (R$/hora)", step:"0.01"},
+  {key:"margem", label:"Margem (%)", step:"1"},
+  {key:"shopeeComissao", label:"Comissão Shopee (%)", step:"0.1"},
+  {key:"shopeeTaxaFixa", label:"Taxa fixa Shopee (R$)", step:"0.01"},
+];
+
+const DEFAULT_STATE = {
+  params:{
+    filamentoKg:100, energiaKwh:0.75, potenciaW:350, desgasteHora:1.5,
+    embalagemPadrao:1.5, maoObraHora:2, margem:100,
+    shopeeComissao:20, shopeeTaxaFixa:4
+  },
+  products:[]
+};
+
+let state = loadState();
+let editingId = null;
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return structuredClone(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    return {
+      params:{...DEFAULT_STATE.params, ...parsed.params},
+      products: Array.isArray(parsed.products) ? parsed.products : []
+    };
+  }catch(e){ return structuredClone(DEFAULT_STATE); }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function fmt(n){
+  if(!isFinite(n)) return "—";
+  return n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+}
+
+function calcProduct(p, params){
+  const peso = Number(p.peso)||0;
+  const horas = Number(p.horas)||0;
+  const outros = Number(p.outrosCustos)||0;
+  const custoMaterial = (peso/1000) * params.filamentoKg;
+  const energia = horas * (params.potenciaW/1000) * params.energiaKwh;
+  const desgaste = horas * params.desgasteHora;
+  const maoObra = horas * params.maoObraHora;
+  const embalagem = (p.embalagem !== null && p.embalagem !== undefined && p.embalagem !== "")
+    ? Number(p.embalagem) : params.embalagemPadrao;
+  const custoTotal = custoMaterial + energia + desgaste + maoObra + embalagem + outros;
+  const precoVenda = custoTotal * (1 + params.margem/100);
+  const lucro = precoVenda - custoTotal;
+  const comissao = Math.min(Math.max(params.shopeeComissao,0),99)/100;
+  const precoShopee = (precoVenda + params.shopeeTaxaFixa) / (1 - comissao);
+  const lucroShopee = precoShopee * (1 - comissao) - params.shopeeTaxaFixa - custoTotal;
+  return {custoMaterial, energia, desgaste, maoObra, embalagem, outros, custoTotal, precoVenda, lucro, precoShopee, lucroShopee};
+}
+
+function renderParams(){
+  const grid = document.getElementById('params-grid');
+  grid.innerHTML = "";
+  PARAM_FIELDS.forEach(f=>{
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    wrap.innerHTML = `<label>${f.label}</label><input type="number" step="${f.step}" data-param="${f.key}" value="${state.params[f.key]}">`;
+    grid.appendChild(wrap);
+  });
+  grid.querySelectorAll('input').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const key = e.target.getAttribute('data-param');
+      state.params[key] = parseFloat(e.target.value) || 0;
+      saveState();
+      renderTable();
+    });
+  });
+}
+
+function renderTable(){
+  const tbody = document.getElementById('table-body');
+  const countEl = document.getElementById('product-count');
+  countEl.textContent = state.products.length + (state.products.length===1 ? " produto" : " produtos");
+
+  if(state.products.length === 0){
+    tbody.innerHTML = `<tr><td colspan="16" class="empty">Nenhum produto cadastrado ainda. Use o formulário acima para adicionar o primeiro.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = state.products.map(p=>{
+    const c = calcProduct(p, state.params);
+    const lucroClass = c.lucro < 0 ? 'profit neg' : 'profit';
+    const lucroShopeeClass = c.lucroShopee < 0 ? 'profit neg' : 'profit';
+    return `
+      <tr>
+        <td class="code">${escapeHtml(p.codigo || "—")}</td>
+        <td>${escapeHtml(p.produto || "—")}</td>
+        <td>${Number(p.peso||0).toLocaleString('pt-BR')} g</td>
+        <td>${Number(p.horas||0).toLocaleString('pt-BR')} h</td>
+        <td>${fmt(c.custoMaterial)}</td>
+        <td>${fmt(c.energia)}</td>
+        <td>${fmt(c.desgaste)}</td>
+        <td>${fmt(c.maoObra)}</td>
+        <td>${fmt(c.embalagem)}</td>
+        <td>${fmt(c.outros)}</td>
+        <td>${fmt(c.custoTotal)}</td>
+        <td>${fmt(c.precoVenda)}</td>
+        <td>${fmt(c.precoShopee)}</td>
+        <td class="${lucroClass}">${fmt(c.lucro)}</td>
+        <td class="${lucroShopeeClass}">${fmt(c.lucroShopee)}</td>
+        <td class="actions-cell">
+          <button class="btn-edit" data-edit="${p.id}">Editar</button>
+          <button class="btn-danger" data-del="${p.id}">Excluir</button>
+        </td>
+      </tr>`;
+  }).join("");
+
+  tbody.querySelectorAll('[data-edit]').forEach(btn=>{
+    btn.addEventListener('click', ()=> startEdit(btn.getAttribute('data-edit')));
+  });
+  tbody.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.addEventListener('click', ()=> deleteProduct(btn.getAttribute('data-del')));
+  });
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function getFormValues(){
+  return {
+    codigo: document.getElementById('f-codigo').value.trim(),
+    produto: document.getElementById('f-produto').value.trim(),
+    peso: document.getElementById('f-peso').value,
+    horas: document.getElementById('f-horas').value,
+    outrosCustos: document.getElementById('f-outros').value,
+    embalagem: document.getElementById('f-embalagem').value,
+  };
+}
+function clearForm(){
+  ['f-codigo','f-produto','f-peso','f-horas','f-outros','f-embalagem'].forEach(id=>{
+    document.getElementById(id).value = "";
+  });
+}
+function startEdit(id){
+  const p = state.products.find(x=>x.id===id);
+  if(!p) return;
+  editingId = id;
+  document.getElementById('f-codigo').value = p.codigo || "";
+  document.getElementById('f-produto').value = p.produto || "";
+  document.getElementById('f-peso').value = p.peso ?? "";
+  document.getElementById('f-horas').value = p.horas ?? "";
+  document.getElementById('f-outros').value = p.outrosCustos ?? "";
+  document.getElementById('f-embalagem').value = p.embalagem ?? "";
+  document.getElementById('form-title').textContent = "Editando: " + (p.produto || p.codigo || "produto");
+  document.getElementById('f-submit').textContent = "Salvar edição";
+  window.scrollTo({top: document.getElementById('add-panel').offsetTop - 20, behavior:'smooth'});
+}
+function deleteProduct(id){
+  state.products = state.products.filter(p=>p.id!==id);
+  saveState();
+  renderTable();
+}
+function resetFormState(){
+  editingId = null;
+  document.getElementById('form-title').textContent = "Adicionar produto";
+  document.getElementById('f-submit').textContent = "Adicionar";
+  clearForm();
+}
+
+document.getElementById('f-submit').addEventListener('click', ()=>{
+  const v = getFormValues();
+  if(!v.produto && !v.codigo){
+    document.getElementById('f-produto').focus();
+    return;
+  }
+  if(editingId){
+    const idx = state.products.findIndex(p=>p.id===editingId);
+    if(idx>-1) state.products[idx] = {...state.products[idx], ...v};
+  } else {
+    state.products.push({id: crypto.randomUUID(), ...v});
+  }
+  saveState();
+  renderTable();
+  resetFormState();
+});
+
+document.getElementById('export-csv').addEventListener('click', ()=>{
+  const headers = ["Código","Produto","Peso(g)","Horas","Material","Energia","Desgaste","Mão Obra","Embalagem","Outros","Custo Total","Preço Venda","Preço Shopee","Lucro","Lucro Shopee"];
+  const rows = state.products.map(p=>{
+    const c = calcProduct(p, state.params);
+    return [p.codigo, p.produto, p.peso, p.horas, c.custoMaterial, c.energia, c.desgaste, c.maoObra, c.embalagem, c.outros, c.custoTotal, c.precoVenda, c.precoShopee, c.lucro, c.lucroShopee]
+      .map(v => typeof v === 'string' ? `"${v.replace(/"/g,'""')}"` : (Math.round((v||0)*100)/100));
+  });
+  const csv = [headers.join(";"), ...rows.map(r=>r.join(";"))].join("\n");
+  const blob = new Blob(["\uFEFF"+csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = "precifica3d.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+renderParams();
+renderTable();
+</script>
+</body>
+</html>
